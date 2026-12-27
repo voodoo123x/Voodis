@@ -1,3 +1,5 @@
+@views.redis_browser_view as view
+
 fn main() {
-    prt("Hello, Voodis!")
+    view.run()
 }

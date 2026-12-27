@@ -1,0 +1,172 @@
+@../datamodels.redis_key as data
+@../viewmodels.redis_browser_viewmodel as viewmodel
+
+fn key_list_text(app: viewmodel.RedisBrowserViewModel) -> str {
+    if (app.KeyCount() == 0) {
+        -> "No keys found."
+    }
+
+    let &text: str = "KEYS\n"
+    let &index: i32 = 0
+    while (index < app.KeyCount()) {
+        let key = app.KeyAt(index)
+        if (key.TtlSeconds < 0) {
+            text = text + $"{key.Name}  [{key.KeyType}]  no expiration\n"
+        } else {
+            text = text + $"{key.Name}  [{key.KeyType}]  {key.TtlSeconds}s\n"
+        }
+        index++
+    }
+    -> text
+}
+
+pub fn run() {
+    let app = ui_app()
+    let browser = viewmodel.create()
+    let window = ui_window("Voodis - Redis Browser", 1000, 680)
+
+    let layout = ui_column()
+    let title = ui_label("Voodis")
+    let connection = ui_label("Redis: not connected - showing in-memory sample data")
+    let workspace = ui_row()
+    let keyPanel = ui_column()
+    let keyHeader = ui_row()
+    let keyHeading = ui_label("&Keys")
+    let refreshButton = ui_button("&Refresh")
+    let keyList = ui_text_area()
+    let detailsPanel = ui_column()
+    let keyNameLabel = ui_label("&Key name")
+    let keyName = ui_text_box()
+    let details = ui_label("Select a key to view its type and expiration.")
+    let valueLabel = ui_label("&Value (string keys)")
+    let value = ui_text_area()
+    let actions = ui_row()
+    let loadButton = ui_button("&Load")
+    let saveButton = ui_button("&Save string")
+    let deleteButton = ui_button("&Delete")
+    let clearButton = ui_button("C&lear")
+    let status = ui_label("Ready.")
+    let fileMenu = ui_menu("&File")
+    let helpMenu = ui_menu("&Help")
+
+    layout.SetSpacing(10)
+    layout.SetPadding(16)
+    workspace.SetSpacing(16)
+    keyPanel.SetSpacing(8)
+    detailsPanel.SetSpacing(8)
+    keyHeader.SetSpacing(8)
+    actions.SetSpacing(8)
+
+    keyList.SetEnabled(false)
+    keyList.SetText(key_list_text(browser))
+    keyHeader.Add(keyHeading)
+    keyHeader.Add(refreshButton)
+    keyHeader.SetChildWeight(keyHeading, 1)
+    keyPanel.Add(keyHeader)
+    keyPanel.Add(keyList)
+    keyPanel.SetChildWeight(keyList, 1)
+
+    actions.Add(loadButton)
+    actions.Add(saveButton)
+    actions.Add(deleteButton)
+    actions.Add(clearButton)
+    detailsPanel.Add(keyNameLabel)
+    detailsPanel.Add(keyName)
+    detailsPanel.Add(details)
+    detailsPanel.Add(valueLabel)
+    detailsPanel.Add(value)
+    detailsPanel.Add(actions)
+    detailsPanel.SetChildWeight(value, 1)
+
+    workspace.Add(keyPanel)
+    workspace.Add(detailsPanel)
+    workspace.SetChildWeight(keyPanel, 1)
+    workspace.SetChildWeight(detailsPanel, 2)
+
+    layout.Add(title)
+    layout.Add(connection)
+    layout.Add(workspace)
+    layout.Add(status)
+    layout.SetChildWeight(workspace, 1)
+    window.SetContent(layout)
+
+    fileMenu.AddItem("E&xit", fn() {
+        window.Close()
+    })
+    helpMenu.AddItem("&About Voodis", fn() {
+        app.ShowMessage(
+            "About Voodis",
+            "Voodis is a Redis browser UI prototype. This build uses in-memory sample data.")
+    })
+    window.AddMenu(fileMenu)
+    window.AddMenu(helpMenu)
+
+    refreshButton.OnClick(fn() {
+        keyList.SetText(key_list_text(browser))
+        status.SetText($"Showing {browser.KeyCount()} key(s).")
+    })
+
+    loadButton.OnClick(fn() {
+        let result = browser.SelectKey(keyName.GetText().Trim())
+        match result {
+            Ok(key) -> {
+                value.SetText(key.Value)
+                if (key.TtlSeconds < 0) {
+                    details.SetText($"Type: {key.KeyType}  |  TTL: no expiration")
+                } else {
+                    details.SetText($"Type: {key.KeyType}  |  TTL: {key.TtlSeconds} seconds")
+                }
+                status.SetText(browser.CurrentStatus())
+            }
+            Err(message) -> {
+                status.SetText(message)
+            }
+        }
+    })
+
+    saveButton.OnClick(fn() {
+        let name = keyName.GetText().Trim()
+        let result = browser.SetString(name, value.GetText())
+        match result {
+            Ok(message) -> {
+                keyList.SetText(key_list_text(browser))
+                status.SetText(message)
+            }
+            Err(message) -> {
+                status.SetText(message)
+            }
+        }
+    })
+
+    deleteButton.OnClick(fn() {
+        let selected = browser.SelectKey(keyName.GetText().Trim())
+        match selected {
+            Ok(key) -> {
+                let result = browser.DeleteSelected()
+                match result {
+                    Ok(message) -> {
+                        keyList.SetText(key_list_text(browser))
+                        value.SetText("")
+                        details.SetText("Select a key to view its type and expiration.")
+                        status.SetText(message)
+                    }
+                    Err(message) -> {
+                        status.SetText(message)
+                    }
+                }
+            }
+            Err(message) -> {
+                status.SetText(message)
+            }
+        }
+    })
+
+    clearButton.OnClick(fn() {
+        keyName.SetText("")
+        value.SetText("")
+        details.SetText("Select a key to view its type and expiration.")
+        status.SetText("Fields cleared.")
+    })
+
+    app.Run(window)
+}

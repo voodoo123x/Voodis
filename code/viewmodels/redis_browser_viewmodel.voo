@@ -1,0 +1,75 @@
+@../datamodels.redis_key as data
+@../models.redis_store as models
+
+pub def RedisBrowserViewModel {
+    priv Store: models.RedisStore
+    priv SelectedName: str
+    priv StatusMessage: str
+
+    pub fn KeyCount() -> i32 {
+        -> self.Store.KeyCount()
+    }
+
+    pub fn KeyAt(index: i32) -> data.RedisKey {
+        -> self.Store.KeyAt(index)
+    }
+
+    pub fn SelectKey(name: str) -> Result<data.RedisKey, str> {
+        let result = self.Store.FindKey(name)
+        match result {
+            Ok(key) -> {
+                self.&SelectedName = name
+                self.&StatusMessage = $"Selected '{name}'."
+                -> Ok(key)
+            }
+            Err(message) -> {
+                self.&StatusMessage = message
+                -> Err(message)
+            }
+        }
+    }
+
+    pub fn SetString(name: str, value: str) -> Result<str, str> {
+        let result = self.Store.SetString(name, value)
+        match result {
+            Ok(message) -> {
+                self.&SelectedName = name
+                self.&StatusMessage = message
+                -> Ok(message)
+            }
+            Err(message) -> {
+                self.&StatusMessage = message
+                -> Err(message)
+            }
+        }
+    }
+
+    pub fn DeleteSelected() -> Result<str, str> {
+        if (self.SelectedName.Length() == 0) {
+            let message = "Select a key before deleting."
+            self.&StatusMessage = message
+            -> Err(message)
+        }
+
+        let result = self.Store.DeleteKey(self.SelectedName)
+        match result {
+            Ok(message) -> {
+                self.&SelectedName = ""
+                self.&StatusMessage = message
+                -> Ok(message)
+            }
+            Err(message) -> {
+                self.&StatusMessage = message
+                -> Err(message)
+            }
+        }
+    }
+
+    pub fn CurrentStatus() -> str {
+        -> self.StatusMessage
+    }
+}
+
+pub fn create() -> RedisBrowserViewModel {
+    -> RedisBrowserViewModel(models.create_demo_store(), "", "Ready.")
+}

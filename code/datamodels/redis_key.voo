@@ -1,0 +1,10 @@
+pub def RedisKey {
+    pub Name: str
+    pub KeyType: str
+    pub Value: str
+    pub TtlSeconds: i32
+
+    pub fn UpdateValue(value: str) {
+        self.&Value = value
+    }
+}
