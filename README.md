@@ -17,4 +17,4 @@ The application will provide a clear interface for connecting to Redis, browsing
 
 ## Status
 
-The initial Windows desktop UI lists, views, creates, updates, and deletes sample keys in memory. It is not connected to a Redis server yet. Run it from the repository root with `voo run code\Voodis.voo`, or compile a Windows GUI executable with `voo compile code\Voodis.voo --windows-gui`.
+The Windows desktop UI uses Voo's theme API for a consistent light palette, rounded controls, and Segoe UI typography. It lists, views, creates, updates, and deletes sample keys in memory; it is not connected to a Redis server yet. Run it from the repository root with `voo run code\Voodis.voo`, or compile a Windows GUI executable with `voo compile code\Voodis.voo --windows-gui`.
